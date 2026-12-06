@@ -9,6 +9,7 @@ Start with a three-answer quiz: activity, time, and pace. Every specified answer
 - **Pick a Plan:** find and invite a person based on a date idea without seeing a profile first.
 - **First Hello:** answer a prompt rather than swipe. If interest is mutual the answer starts the simulated chat.
 - **Ask First:** send a custom or suggested question to a compatible person, read their labeled scripted demo reply, then pass or connect. If both are interested, the question and reply carry into chat.
+- **Same Page:** make three date-dilemma choices before seeing the other person’s preset answers. Compare similarities and differences, then pass or connect. The count is a conversation starter, not a score or extra match filter.
 
 Try Coffee & conversation, Daytime, and Slow & easy for a quick successful demo. If a combination yields no one, change the quiz; the app never loosens it silently.
 

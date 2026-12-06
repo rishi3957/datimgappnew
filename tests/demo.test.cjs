@@ -62,3 +62,12 @@ test('Ask First receives a scripted reply before any match; Connect carries both
  a.submit('ask-form',{question:'Coffee or chai?'},{id:'a'});assert.match(a.html,/Filter coffee/);assert.deepEqual(a.data.matches,[]);
  a.click({act:'connectask'});assert.deepEqual(a.data.matches,['a']);assert.equal(a.data.chat.a[0].t,'Coffee or chai?');assert.match(a.data.chat.a[1].t,/Scripted demo reply/);
 });
+test('Same Page requires each choice, reveals both, and does not decide for the user',()=>{
+ const store={},a=app(store);a.click({act:'demologin'});choose(a,'Coffee & conversation','Daytime','Slow & easy');
+ a.click({mode:'same'});assert.match(a.html,/Reveal both answers/);assert.doesNotMatch(a.html,/Them \(demo\)/);
+ a.submit('same-form',{pick0:'0',pick1:'0'},{id:'a'});assert.doesNotMatch(a.html,/picks in common/);
+ a.submit('same-form',{pick0:'0',pick1:'0',pick2:'0'},{id:'m'});assert.doesNotMatch(a.html,/picks in common/);
+ a.submit('same-form',{pick0:'0',pick1:'0',pick2:'0'},{id:'a'});assert.match(a.html,/2 of 3 picks in common/);assert.deepEqual(a.data.matches,[]);
+ assert.match(app(store).html,/Them \(demo\)/);
+ a.click({act:'connectsame'});assert.deepEqual(a.data.matches,['a']);assert.match(a.data.chat.a[0].t,/Conversation style/);
+});
