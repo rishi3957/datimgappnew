@@ -6,19 +6,50 @@ function app(shared={}){
  const env=vm.createContext({document:{querySelector:q=>els[q],querySelectorAll:()=>[],addEventListener:(k,fn)=>{callbacks[k]=fn;}},localStorage:{getItem:k=>shared[k]??null,setItem:(k,v)=>shared[k]=v},FormData:class{constructor(t){this.d=t.data;}get(k){return this.d[k]??null;}has(k){return k in this.d;}getAll(k){return this.d[k]??[];}}});
  Object.defineProperty(env,'top',{value:env,configurable:false});
  vm.runInContext(src,env);
- return {click(d){callbacks.click({target:{closest:()=>({dataset:d})},preventDefault(){}});},submit(id,data,ds={}){callbacks.submit({target:{id,data,dataset:ds},preventDefault(){}});},get html(){return els['#view'].innerHTML;},get modal(){return els['#dialog-body'].innerHTML;},get field(){return els['#chat-form input'];},get data(){return JSON.parse(shared['meetcute.v1']);}};
+ return {event(k,e){callbacks[k](e);},click(d){callbacks.click({target:{closest:()=>({dataset:d})},preventDefault(){}});},submit(id,data,ds={}){callbacks.submit({target:{id,data,dataset:ds},preventDefault(){}});},get html(){return els['#view'].innerHTML;},get modal(){return els['#dialog-body'].innerHTML;},get field(){return els['#chat-form input'];},get data(){return JSON.parse(shared['meetcute.v1']);}};
 }
-test('strict city, intent, and all interests; survives reload',()=>{const storage={},a=app(storage);a.click({act:'demologin'});assert.match(a.html,/Aanya/);a.submit('filters',{city:'Mumbai',intent:'Long-term',fresh:'on',tags:['Music']});assert.match(a.html,/all caught up/);a.submit('filters',{city:'Bengaluru',intent:'Long-term',fresh:'on',tags:['Books','Coffee']});assert.match(a.html,/Meera/);assert.match(app(storage).html,/Meera/);});
-test('mutual like, prompt starter, escaped chat, local report removes thread',()=>{const a=app();a.click({act:'demologin'});a.click({act:'like'});assert.match(a.modal,/demo match/);a.click({act:'matchchat',id:'a'});a.click({act:'starter'});assert.match(a.field.value,/sunday/);a.submit('chat-form',{message:'<safe>'});assert.match(a.html,/&lt;safe&gt;/);assert.match(a.html,/Demo reply/);a.click({act:'report',id:'a'});a.submit('report-form',{reason:'Harassment'},{id:'a'});assert.deepEqual(a.data.reports,[{id:'a',reason:'Harassment'}]);assert.deepEqual(a.data.matches,[]);assert.match(a.html,/No matches/);});
-test('unreciprocated like creates no match; reset clears local state',()=>{const a=app();a.click({act:'demologin'});a.submit('filters',{city:'Mumbai',intent:'Any intention',fresh:'on'});assert.match(a.html,/Ishaan/);a.click({act:'like'});assert.deepEqual(a.data.matches,[]);a.click({act:'confirmreset'});assert.deepEqual(a.data.likes,[]);assert.match(a.html,/Demo login/);});
-
-test('logged-out browser can sign up with demo details, edit, log out, and sign in again',()=>{
- const storage={},a=app(storage);
- assert.match(a.html,/Demo login/);assert.doesNotMatch(a.html,/Aanya/);
+const choose=(a,vibe='Coffee & conversation',time='No preference',pace='No preference')=>a.submit('dream-form',{vibe,time,pace});
+test('login opens Dream Date; all chosen quiz answers and secondary filters are strict',()=>{
+ const storage={},a=app(storage);a.click({act:'demologin'});
+ assert.match(a.html,/Dream Date quiz/);assert.doesNotMatch(a.html,/Aanya/);
+ choose(a,'Coffee & conversation','Daytime','Slow & easy');assert.match(a.html,/1 available/);assert.match(a.html,/Aanya/);
+ a.submit('filters',{city:'Mumbai',intent:'Any intention',tags:[]});assert.match(a.html,/No compatible profiles/);
+ a.submit('filters',{city:'Any city',intent:'Any intention',tags:[]});assert.match(app(storage).html,/Aanya/);
+});
+test('Blind Mode renders no image, illustration or profile name; right swipe opens a mutual match',()=>{
+ const a=app();a.click({act:'demologin'});choose(a);a.click({mode:'blind'});
+ assert.match(a.html,/Bookshop browse/);assert.match(a.html,/Swipe left/);assert.doesNotMatch(a.html,/<svg|<img|Aanya/i);
+ const target={closest:s=>s==='[data-swipe]'};
+ a.event('pointerdown',{target,isPrimary:true,clientX:10,clientY:10,pointerId:7});
+ a.event('pointerup',{clientX:105,clientY:18,pointerId:7});
+ assert.match(a.modal,/demo match/);a.click({act:'matchchat',id:'a'});assert.match(a.html,/Simulated chat/);
+ a.submit('chat-form',{message:'<safe>'});assert.match(a.html,/&lt;safe&gt;/);assert.match(a.html,/Demo reply/);
+ a.click({act:'report',id:'a'});a.submit('report-form',{reason:'Harassment'},{id:'a'});
+ assert.deepEqual(a.data.reports,[{id:'a',reason:'Harassment'}]);assert.deepEqual(a.data.matches,[]);
+});
+test('Pick a Plan and First Hello send distinct opening messages only for compatible profiles',()=>{
+ const a=app();a.click({act:'demologin'});choose(a);a.click({mode:'plan'});
+ assert.match(a.html,/Bookshop browse/);assert.doesNotMatch(a.html,/Gallery stroll/);
+ a.click({act:'inviteplan',id:'m'});assert.deepEqual(a.data.matches,[]);
+ a.click({act:'inviteplan',id:'a'});assert.match(a.data.chat.a[0].t,/Demo invite/);
+ a.click({mode:'hello'});assert.match(a.html,/My oddly specific skill/);
+ a.submit('hello-form',{hello:'I make great pasta.'},{id:'k'});assert.equal(a.data.chat.k[0].t,'I make great pasta.');
+});
+test('a left swipe passes without liking; no-match cases and reset stay honest',()=>{
+ const a=app();a.click({act:'demologin'});choose(a,'Outdoors & activity','Daytime','Playful & spontaneous');
+ assert.match(a.html,/Ishaan/);a.click({mode:'blind'});
+ const target={closest:s=>s==='[data-swipe]'};
+ a.event('pointerdown',{target,isPrimary:true,clientX:105,clientY:10,pointerId:1});a.event('pointerup',{clientX:5,clientY:10,pointerId:1});
+ assert.deepEqual(a.data.likes,[]);assert.match(a.html,/No compatible profiles/);
+ a.click({mode:'dream'});assert.match(a.html,/Ishaan/);a.click({act:'like'});assert.deepEqual(a.data.matches,[]);
+ a.click({act:'confirmreset'});assert.equal(a.data.dream,null);assert.match(a.html,/Demo login/);
+});
+test('signup, profile edit, logout, and saved demo login still work',()=>{
+ const storage={},a=app(storage);assert.match(a.html,/Demo login/);
  a.click({nav:'signup'});assert.match(a.html,/Sign up/);
  const fields={name:'Taylor & Co',age:'17',city:'Delhi',intent:'Long-term',bio:'Books',adult:'on'};
  a.submit('signup-form',fields);assert.match(a.html,/Sign up/);
- a.submit('signup-form',{...fields,age:'25'});assert.match(a.html,/Aanya/);
+ a.submit('signup-form',{...fields,age:'25'});assert.match(a.html,/Dream Date quiz/);
  a.click({nav:'profile'});assert.match(a.html,/Taylor &amp; Co/);
  a.submit('profile-form',{...fields,name:'Sam',age:'28'});assert.match(a.html,/Sam, 28/);
  a.click({act:'logout'});assert.match(a.html,/Log in with saved demo profile/);

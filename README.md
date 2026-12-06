@@ -2,6 +2,15 @@
 
 India-first, responsive dating app frontend with fictional adult profiles. Static HTML, CSS and JavaScript. No dependencies, backend, real authentication, precise location, payments, analytics, or real messaging. Includes a local demo login, fictional profile signup, profile editing, and logout. Demo actions are stored in the current browser. Filters → Reset demo clears local progress.
 
+## Dream Date experience
+Start with a three-answer quiz: activity, time, and pace. Every specified answer is a hard match; optional filters still apply. No mismatching people appear. Each mode keeps its own viewed queue, while mutual demo matches are shared:
+- **Dream Match:** browse compatible profiles and see the answers upfront.
+- **Blind Mode:** text-only cards with photos and names hidden; swipe or use Pass/Like.
+- **Pick a Plan:** find and invite a person based on a date idea without seeing a profile first.
+- **First Hello:** answer a prompt rather than swipe. If interest is mutual the answer starts the simulated chat.
+
+Try Coffee & conversation, Daytime, and Slow & easy for a quick successful demo. If a combination yields no one, change the quiz; the app never loosens it silently.
+
 ## Run
 ```sh
 python3 -m http.server 8000 --directory docs
