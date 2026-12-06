@@ -30,7 +30,7 @@ function profileFields(p={}){return `
 <label class="control">City <select name="city">${selectOptions(cities,p.city)}</select></label></div>
 <label class="control">Dating intention <select name="intent">${selectOptions(intentions,p.intent)}</select></label>
 <label class="control">About me <textarea name="bio" maxlength="160" rows="2" placeholder="A small detail that makes you, you.">${esc(p.bio||'')}</textarea></label>`;}
-function renderLogin(){return panelHead('Log in','No email, phone or password needed.')+`<div class="panel welcome"><div class="welcomeMark" aria-hidden="true">✦</div><h3>Something real starts with a good hello.</h3><p class="hint">Start with your Dream Date quiz, then explore six ways to meet compatible people.</p><div class="stack"><button class="primary" data-act="demologin">Demo login</button>${S.profile?'<button data-act="customlogin">Log in with saved demo profile</button>':''}<button data-nav="signup">Create a demo account</button></div><p class="hint">For adults 18+. Nothing you enter leaves this browser. Don’t use real personal details.</p></div>`;}
+function renderLogin(){return panelHead('Log in','No email, phone or password needed.')+`<div class="panel welcome"><div class="welcomeMark" aria-hidden="true">✦</div><h3>Something real starts with a good hello.</h3><p class="hint">Start with your Dream Date quiz, then explore seven ways to meet compatible people.</p><div class="stack"><button class="primary" data-act="demologin">Demo login</button>${S.profile?'<button data-act="customlogin">Log in with saved demo profile</button>':''}<button data-nav="signup">Create a demo account</button></div><p class="hint">For adults 18+. Nothing you enter leaves this browser. Don’t use real personal details.</p></div>`;}
 function renderSignup(){return panelHead('Sign up','Create a fictional profile on this device.','<button data-nav="login">Log in</button>')+`<form id="signup-form" class="panel">${profileFields()}<label class="check"><input type="checkbox" name="adult" required> I’m 18 or older and this is a fictional profile.</label><button class="primary wide">Create demo account</button></form>`;}
 function renderProfile(){const p=visibleProfile();return panelHead('My profile','Only visible on this device.')+`<form id="profile-form" class="panel"><div class="row"><div><p class="kicker">YOUR DEMO PROFILE</p><h3>${esc(p.name)}, ${esc(p.age)}</h3></div><div class="welcomeMark" aria-hidden="true">✦</div></div>${profileFields(p)}<button class="primary wide">Save profile</button><button type="button" data-act="logout">Log out</button></form>`;}
 const signedPages=['discover','matches','settings','profile','quiz'];
@@ -47,7 +47,7 @@ const D={
  n:['Art & culture','Evening','Playful & spontaneous','Record shop + live music','I make playlists for everything and will happily trade your favorite song.'],
  d:['Outdoors & activity','Evening','Slow & easy','Sunset park walk','I take the scenic route and bring snacks for both of us.']
 };
-const modes={dream:['Dream Match','Profiles that fit your ideal date'],blind:['Blind Mode','Answers and bios, no photos'],plan:['Pick a Plan','Choose an activity, not a face'],hello:['First Hello','Answer their prompt'],ask:['Ask First','Send your own question'],same:['Same Page','Reveal both sets of picks']};
+const modes={dream:['Dream Match','Profiles that fit your ideal date'],blind:['Blind Mode','Answers and bios, no photos'],plan:['Pick a Plan','Choose an activity, not a face'],hello:['First Hello','Answer their prompt'],ask:['Ask First','Send your own question'],same:['Same Page','Reveal both sets of picks'],voice:['Voice Notes','Ask and answer in audio']};
 const seen=()=>S.seen?.[S.mode]||[];
 function markSeen(id){S.seen??={};S.seen[S.mode]=[...new Set([...seen(),id])];}
 const compatible=p=>!!S.dream&&Q.every(([key],i)=>S.dream[key]==='No preference'||S.dream[key]===D[p[0]][i]);
@@ -108,6 +108,68 @@ function samePageCard(p){
  const agreed=mine.filter((v,i)=>v===theirs[i]).length;
  return `<article class="panel"><p class="kicker">SAME PAGE · REVEALED</p><h3>${agreed} of 3 picks in common</h3><p class="hint">Not a compatibility score. A difference can be a good opener.</p><div class="dilemmaResults">${dilemmas.map(([label,...opts],i)=>`<section><h4>${label}</h4><p><b>You:</b> ${opts[mine[i]]}</p><p><b>Them (demo):</b> ${opts[theirs[i]]}</p></section>`).join('')}</div><div class="actions"><button data-act="pass">Pass</button><button class="primary" data-act="connectsame">Connect</button></div></article>`;
 }
+const VOICE_TOPICS=[["date", "Ideal first date", "What would your ideal first date be?"], ["weekend", "Weekend routine", "What does a good Sunday look like to you?"], ["conversation", "Conversation style", "What kind of conversation makes you want to stay longer?"]];
+const VOICE_ANSWERS={"a": ["A little bookshop, then filter coffee somewhere we can talk without rushing.", "I go for a long walk before breakfast and usually end up with a new book.", "I like swapping tiny stories about our week. I can always tell when someone is really listening."], "k": ["A quiet cafe after work. Good chai and enough time to forget we checked the clock.", "I cook something new and invite a friend over to tell me whether it worked.", "Start with a joke and take it from there. A tangent about music is always welcome."], "m": ["A quiet gallery in the afternoon, with a coffee stop to compare what we both noticed.", "I wander through a used book market and pick something I would never normally read.", "I like talking about what surprised us lately. You learn a lot from those little moments."], "i": ["A morning walk somewhere green, then breakfast at a place we discover on the way.", "An early train, a long hike, and a big breakfast. I plan the first bit and improvise the rest.", "I like funny stories that turn into a real conversation without anyone forcing it."], "n": ["A record shop and a small live music show. We can swap favorite songs afterwards.", "I make a playlist, take a slow walk, and text someone a song that made me think of them.", "Something playful. Tell me what song would play if your day had an opening scene."], "d": ["An evening park walk with homemade snacks. The point is having time to talk.", "I read a little, cook a little, and take the scenic route home.", "I like those easy pauses when nobody feels the need to fill every second."]};
+const freshVoice=(id=null)=>({id,topic:'date',audio:null,objectUrl:null,reply:false,stream:null,recorder:null,timer:null,pending:false,recording:false,finishing:false});
+let voice=freshVoice();
+function stopVoiceTracks(v){if(v.timer){clearTimeout(v.timer);v.timer=null;}v.stream?.getTracks().forEach(track=>track.stop());v.stream=null;}
+function clearVoice(){
+ const old=voice;voice=freshVoice();
+ if(old.recorder?.state==='recording')old.recorder.stop();
+ stopVoiceTracks(old);
+ if(old.objectUrl)URL.revokeObjectURL(old.objectUrl);
+}
+function releaseVoiceClip(){
+ if(voice.objectUrl)URL.revokeObjectURL(voice.objectUrl);
+ voice.objectUrl=null;voice.audio=null;voice.reply=false;
+}
+async function recordVoice(){
+ const v=voice;
+ if(!v.id||v.pending||v.recording||v.finishing)return;
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){tell('Recording is not available here. You can still use the sample voice question.');return;}
+ v.pending=true;render();tell('Allow microphone access to record a question.');
+ try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(voice!==v){stream.getTracks().forEach(track=>track.stop());return;}
+   v.stream=stream;
+   const rec=new MediaRecorder(stream), chunks=[];
+   v.recorder=rec;v.pending=false;v.recording=true;releaseVoiceClip();
+   rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+   rec.onerror=()=>{stopVoiceTracks(v);if(voice!==v)return;v.recorder=null;v.pending=v.recording=v.finishing=false;render();tell('Recording failed. Try a sample voice question instead.');};
+   rec.onstop=()=>{
+     stopVoiceTracks(v);
+     if(voice!==v||v.recorder!==rec)return;
+     v.recorder=null;v.recording=v.finishing=false;
+     if(chunks.length){const blob=new Blob(chunks,{type:rec.mimeType||chunks[0].type});v.objectUrl=URL.createObjectURL(blob);v.audio=v.objectUrl;}
+     render();tell(v.audio?'Recording ready. Play it back before sending.':'No sound was captured. Try again or use a sample.');
+   };
+   rec.start();v.timer=setTimeout(()=>{if(voice===v)finishVoice();},15000);render();tell('Recording now. Stop when you finish your question.');
+ }catch{
+   stopVoiceTracks(v);
+   if(voice!==v)return;
+   v.recorder=null;v.pending=v.recording=v.finishing=false;
+   render();tell('Microphone unavailable or not allowed. Use a sample question to try the full flow.');
+ }
+}
+function finishVoice(){
+ if(voice.recorder?.state!=='recording')return;
+ voice.finishing=true;voice.recording=false;voice.recorder.stop();render();tell('Finishing recording…');
+}
+function voiceCard(p){
+ if(voice.id!==p[0]){clearVoice();voice=freshVoice(p[0]);}
+ const ix=VOICE_TOPICS.findIndex(([id])=>id===voice.topic);
+ const [tid,label,question]=VOICE_TOPICS[ix], answer=VOICE_ANSWERS[p[0]][ix];
+ const disabled=voice.recording||voice.pending||voice.finishing;
+ const questionPlayer=voice.audio?`<div class="voicebox"><b>${voice.objectUrl?'Your recording':'Sample voice question'}</b><audio controls preload="none" src="${esc(voice.audio)}"></audio>${voice.objectUrl?'':`<p class="hint">${question}</p>`}</div>`:'';
+ const replyPlayer=voice.reply?`<div class="voicebox reply"><b>Demo voice reply</b><audio controls preload="none" src="audio/reply-${p[0]}-${tid}.mp3"></audio><details><summary>Read transcript</summary><p>${answer}</p></details></div>`:'';
+ return `<article class="panel"><p class="kicker">VOICE NOTES · PHOTO-FREE</p><h3>Ask it out loud.</h3><p class="hint">Record up to 15 seconds or use a sample. Audio stays in this tab. The demo doesn’t transcribe your recording; the reply follows the topic you select.</p>
+ <label class="control">Question topic<select id="voice-topic" ${disabled?'disabled':''}>${VOICE_TOPICS.map(([id,title])=>`<option value="${id}" ${voice.topic===id?'selected':''}>${title}</option>`).join('')}</select></label>
+ <div class="actions"><button data-act="${voice.recording?'voice-stop':'voice-record'}" ${voice.pending||voice.finishing?'disabled':''}>${voice.recording?'Stop recording':voice.pending?'Waiting for microphone…':voice.finishing?'Finishing…':'Record question'}</button><button data-act="voice-sample" ${disabled?'disabled':''}>Use sample question</button></div>
+ ${questionPlayer}
+ ${voice.audio&&!voice.reply?`<button class="primary wide" data-act="voice-send" ${disabled?'disabled':''}>Send voice question</button>`:''}
+ ${replyPlayer}
+ <div class="actions"><button data-act="pass">Skip</button>${voice.reply?'<button class="primary" data-act="voice-connect">Connect</button>':''}</div></article>`;
+}
 function render(){
  if(nav)nav.hidden=!S.session;
  if(!S.session&&signedPages.includes(page))page='login';
@@ -121,18 +183,18 @@ function render(){
    const queue=available(),p=queue[0];active=p?.[0]??null;
    const noResults=`<div class="panel"><h3>No compatible profiles left here.</h3><p class="hint">We won’t show profiles that miss your selected answers. Edit your quiz or try a different mode.</p><div class="actions"><button data-act="revisit">Revisit viewed profiles</button><button class="primary" data-nav="quiz">Edit Dream Date</button></div></div>`;
    const count=queue.length+' available · '+S.dream.vibe;
-   view.innerHTML=panelHead('Discover',count,'<button data-nav="quiz">Edit Dream Date</button>')+modeChooser()+(p?(S.mode==='plan'?planCards(queue):S.mode==='hello'?openerCard(p):S.mode==='ask'?askCard(p):S.mode==='same'?samePageCard(p):profileCard(p)):noResults);
+   view.innerHTML=panelHead('Discover',count,'<button data-nav="quiz">Edit Dream Date</button>')+modeChooser()+(p?(S.mode==='plan'?planCards(queue):S.mode==='hello'?openerCard(p):S.mode==='ask'?askCard(p):S.mode==='same'?samePageCard(p):S.mode==='voice'?voiceCard(p):profileCard(p)):noResults);
 
  }else if(page==='matches'){
    if(openChat&&!S.matches.includes(openChat))openChat=null;
    if(openChat){const p=person(openChat);active=p[0];view.innerHTML=panelHead(p[1],'Simulated chat · no message leaves this browser','<button data-act="backmatches">All matches</button>')+`<div class="panel"><div class="row"><span class="small">Start with the prompt you liked.</span><button class="more" data-act="safety" aria-label="Chat safety options">⋯</button></div><div class="chatlog">${(S.chat[p[0]]||[]).map(x=>`<div class="bubble ${x.mine?'mine':''}">${esc(x.t)}</div>`).join('')||'<p class="hint">No messages yet.</p>'}</div><button data-act="starter">Use a starter</button><form class="composer" id="chat-form"><input name="message" maxlength="280" required placeholder="Write a message" aria-label="Message"><button class="primary">Send</button></form></div>`;}
-   else view.innerHTML=panelHead('Matches','Mutual likes only · simulated')+`<div class="panel stack">${S.matches.map(id=>`<button data-chat="${id}">${person(id)[1]} · Open chat</button>`).join('')||'<p class="hint">No matches yet. Try one of the six Discover modes.</p>'}</div>`;
+   else view.innerHTML=panelHead('Matches','Mutual likes only · simulated')+`<div class="panel stack">${S.matches.map(id=>`<button data-chat="${id}">${person(id)[1]} · Open chat</button>`).join('')||'<p class="hint">No matches yet. Try one of the seven Discover modes.</p>'}</div>`;
  }else if(page==='settings'){
    const select=(n,opts)=>`<select name="${n}">${opts.map(o=>`<option${S.prefs[n]===o?' selected':''}>${o}</option>`).join('')}</select>`;
    view.innerHTML=panelHead('Preferences','Every selected filter is required.')+`<form id="filters" class="panel"><label class="control">City${select('city',['Any city','Delhi','Bengaluru','Mumbai'])}</label><label class="control">Dating intention${select('intent',['Any intention','Long-term','Taking it slow','New connections'])}</label><fieldset><legend>Shared interests</legend>${['Books','Coffee','Cooking','Hiking','Music'].map(t=>`<label><input type="checkbox" name="tags" value="${t}" ${S.prefs.tags.includes(t)?'checked':''}>${t}</label>`).join('')}</fieldset><label class="check"><input type="checkbox" name="fresh" ${S.prefs.fresh?'checked':''}> Active this week only</label><div class="actions"><button type="button" data-act="reset">Reset demo</button><button class="primary">Save filters</button></div><button type="button" class="textbtn" data-nav="research">Read the research notes</button></form>`;
  }else view.innerHTML=panelHead('What reviews told us','Qualitative review scan · India-first')+`<div class="panel"><p><b>Trust first.</b> Reviewers described suspicious profiles and harassment. We made block/report easy to find and never imply that an illustration is a verified person.</p><p><b>Respect preferences.</b> Reviewers requested useful location, interest and intent filters. In this demo all your selected filters are strict, and a dry feed stays honest.</p><p><b>Make conversation free.</b> Subscription frustrations and weak openers motivated free prompt likes, mutual chat and context-based starters.</p><p class="hint">Public reviews are anecdotes, not a representative survey or proof of any platform’s behavior.</p><p class="hint">Sources: <a href="https://apps.apple.com/in/app/tinder-dating-app-meet-date/id547702041?platform=iphone&amp;see-all=reviews">Tinder</a> · <a href="https://apps.apple.com/in/app/bumble-dating-app-chat-date/id930441707?platform=iphone&amp;see-all=reviews">Bumble</a> · <a href="https://apps.apple.com/in/app/hinge-dating-app-match-date/id595287172?platform=iphone&amp;see-all=reviews">Hinge</a> · <a href="https://apps.apple.com/in/app/aisle-indian-dating-app/id1001481078?platform=iphone&amp;see-all=reviews">Aisle</a>.</p><button data-nav="discover">Back to app</button></div>`;
 }
-function go(p){page=p;openChat=null;notice.textContent='';render();}
+function go(p){clearVoice();page=p;openChat=null;notice.textContent='';render();}
 function tell(m){notice.textContent=m;}
 function dialog(html){$('#dialog-body').innerHTML=html;if(!modal.open)modal.showModal();}
 function hide(id,reported){if(!S.blocked.includes(id))S.blocked.push(id);if(reported)S.reports.push({id,reason:reported});S.matches=S.matches.filter(x=>x!==id);delete S.chat[id];save();modal.close();render();tell(reported?'Demo report saved locally. Profile hidden.':'Profile blocked on this device.');}
@@ -145,8 +207,16 @@ document.addEventListener('click',e=>{
  if(mode&&modes[mode]){S.mode=mode;save();go('discover');return;}
  if(chat){openChat=chat;render();return}
  const p=person(active);
- if(act==='pass'||act==='like'){decision(p,act);return;}
+ if(act==='pass'||act==='like'){if(S.mode==='voice')clearVoice();decision(p,act);return;}
  if(act==='samplequestion'){const field=$('#ask-form textarea');if(field){field.value=sampleQuestions[Number(b.dataset.id)]||'';field.focus();}return;}
+ if(act==='voice-record'){if(S.mode==='voice')void recordVoice();return;}
+ if(act==='voice-stop'){finishVoice();return;}
+ if(act==='voice-sample'&&S.mode==='voice'&&p&&voice.id===p[0]){releaseVoiceClip();voice.audio='audio/question-'+voice.topic+'.mp3';render();tell('Sample voice question ready.');return;}
+ if(act==='voice-send'&&S.mode==='voice'&&p&&voice.id===p[0]&&voice.audio){voice.reply=true;render();tell('Demo voice reply received.');return;}
+ if(act==='voice-connect'&&S.mode==='voice'&&p&&voice.id===p[0]&&voice.reply){
+   const ix=VOICE_TOPICS.findIndex(([id])=>id===voice.topic), topics=VOICE_TOPICS[ix];clearVoice();
+   decision(p,'like','We exchanged demo voice notes about '+topics[1].toLowerCase()+'.',VOICE_ANSWERS[p[0]][ix]+' (Demo voice reply transcript)');return;
+ }
  if(act==='connectsame'){
    const mine=p&&S.same?.[p[0]];
    if(S.mode==='same'&&mine){const theirs=theirPicks[p[0]], n=mine.filter((v,i)=>v===theirs[i]).length, diff=mine.findIndex((v,i)=>v!==theirs[i]);
@@ -200,6 +270,11 @@ document.addEventListener('submit',e=>{
  if(id==='chat-form'&&openChat&&S.matches.includes(openChat)){const t=f.get('message').trim();if(!t)return;const p=person(openChat);const list=S.chat[p[0]]??=[];list.push({mine:true,t});if(list.length===1)list.push({mine:false,t:'That’s a good question! What would your version be? (Demo reply)'});S.chat[p[0]]=list;save();render();$('#chat-form input').focus();}
  if(id==='report-form'&&f.get('reason'))hide(e.target.dataset.id,f.get('reason'));
 });
+document.addEventListener('change',e=>{
+ if(e.target.id!=='voice-topic'||S.mode!=='voice'||!VOICE_TOPICS.some(([id])=>id===e.target.value))return;
+ releaseVoiceClip();voice.topic=e.target.value;render();tell('Question topic updated.');
+});
+if(typeof window!=='undefined')window.addEventListener?.('pagehide',clearVoice);
 let swipeStart=null;
 document.addEventListener('pointerdown',e=>{
  const card=e.target.closest('[data-swipe]');

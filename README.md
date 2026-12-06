@@ -10,6 +10,7 @@ Start with a three-answer quiz: activity, time, and pace. Every specified answer
 - **First Hello:** answer a prompt rather than swipe. If interest is mutual the answer starts the simulated chat.
 - **Ask First:** send a custom or suggested question to a compatible person, read their labeled scripted demo reply, then pass or connect. If both are interested, the question and reply carry into chat.
 - **Same Page:** make three date-dilemma choices before seeing the other person’s preset answers. Compare similarities and differences, then pass or connect. The count is a conversation starter, not a score or extra match filter.
+- **Voice Notes:** record a local voice question (up to 15 seconds, permission required) or use a sample recording. Listen, send, and play a topic-matched scripted audio reply. No audio is uploaded or transcribed; recordings are discarded when you leave the mode. Demo voice tracks are pre-generated MP3 files.
 
 Try Coffee & conversation, Daytime, and Slow & easy for a quick successful demo. If a combination yields no one, change the quiz; the app never loosens it silently.
 

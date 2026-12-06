@@ -1,9 +1,9 @@
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../docs/app.js'),'utf8');
-function app(shared={}){
+function app(shared={},extra={}){
  const mk=()=>({textContent:'',innerHTML:'',value:'',focus(){}}), els={'#view':mk(),'#notice':mk(),'#dialog-body':mk(),'#chat-form input':mk()}, callbacks={};
  els['#modal']={open:false,showModal(){this.open=true},close(){this.open=false}};
- const env=vm.createContext({document:{querySelector:q=>els[q],querySelectorAll:()=>[],addEventListener:(k,fn)=>{callbacks[k]=fn;}},localStorage:{getItem:k=>shared[k]??null,setItem:(k,v)=>shared[k]=v},FormData:class{constructor(t){this.d=t.data;}get(k){return this.d[k]??null;}has(k){return k in this.d;}getAll(k){return this.d[k]??[];}}});
+ const env=vm.createContext({document:{querySelector:q=>els[q],querySelectorAll:()=>[],addEventListener:(k,fn)=>{callbacks[k]=fn;}},localStorage:{getItem:k=>shared[k]??null,setItem:(k,v)=>shared[k]=v},FormData:class{constructor(t){this.d=t.data;}get(k){return this.d[k]??null;}has(k){return k in this.d;}getAll(k){return this.d[k]??[];}},...extra});
  Object.defineProperty(env,'top',{value:env,configurable:false});
  vm.runInContext(src,env);
  return {event(k,e){callbacks[k](e);},click(d){callbacks.click({target:{closest:()=>({dataset:d})},preventDefault(){}});},submit(id,data,ds={}){callbacks.submit({target:{id,data,dataset:ds},preventDefault(){}});},get html(){return els['#view'].innerHTML;},get modal(){return els['#dialog-body'].innerHTML;},get field(){return els['#chat-form input'];},get data(){return JSON.parse(shared['meetcute.v1']);}};
@@ -70,4 +70,21 @@ test('Same Page requires each choice, reveals both, and does not decide for the 
  a.submit('same-form',{pick0:'0',pick1:'0',pick2:'0'},{id:'a'});assert.match(a.html,/2 of 3 picks in common/);assert.deepEqual(a.data.matches,[]);
  assert.match(app(store).html,/Them \(demo\)/);
  a.click({act:'connectsame'});assert.deepEqual(a.data.matches,['a']);assert.match(a.data.chat.a[0].t,/Conversation style/);
+});
+test('Voice Notes plays a sample and a topic-matched audio reply before connecting',()=>{
+ const a=app();a.click({act:'demologin'});choose(a,'Coffee & conversation','Daytime','Slow & easy');a.click({mode:'voice'});
+ assert.match(a.html,/Record question/);assert.doesNotMatch(a.html,/reply-a-date/);
+ a.event('change',{target:{id:'voice-topic',value:'weekend'}});
+ a.click({act:'voice-sample'});assert.match(a.html,/audio\/question-weekend.mp3/);
+ a.click({act:'voice-send'});assert.match(a.html,/audio\/reply-a-weekend.mp3/);assert.deepEqual(a.data.matches,[]);
+ a.click({act:'voice-connect'});assert.deepEqual(a.data.matches,['a']);assert.match(a.data.chat.a[1].t,/long walk/);
+});
+test('microphone draft uses an object URL and frees tracks and clips on navigation',async()=>{
+ let stopped=0, freed=[];
+ class Rec{constructor(s){this.state='inactive';this.mimeType='audio/webm';}start(){this.state='recording';}stop(){this.state='inactive';this.ondataavailable?.({data:{size:123}});this.onstop?.();}}
+ const fake={navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})}},MediaRecorder:Rec,Blob:class{},URL:{createObjectURL:()=> 'blob:fake-voice',revokeObjectURL:x=>freed.push(x)},setTimeout:()=>1,clearTimeout:()=>{}};
+ const a=app({},fake);a.click({act:'demologin'});choose(a);a.click({mode:'voice'});
+ a.click({act:'voice-record'});await new Promise(setImmediate);assert.match(a.html,/Stop recording/);
+ a.click({act:'voice-stop'});assert.equal(stopped,1);assert.match(a.html,/blob:fake-voice/);
+ a.click({mode:'dream'});assert.deepEqual(freed,['blob:fake-voice']);
 });
