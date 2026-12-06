@@ -1,6 +1,6 @@
 # Meet Cute
 
-India-first, responsive dating app frontend with fictional adult profiles. Static HTML, CSS and JavaScript. No dependencies, backend, sign-up, precise location, payments, analytics, or real messaging. Demo actions are stored in the current browser. Settings → Reset demo clears local progress.
+India-first, responsive dating app frontend with fictional adult profiles. Static HTML, CSS and JavaScript. No dependencies, backend, real authentication, precise location, payments, analytics, or real messaging. Includes a local demo login, fictional profile signup, profile editing, and logout. Demo actions are stored in the current browser. Filters → Reset demo clears local progress.
 
 ## Run
 ```sh
