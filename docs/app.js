@@ -9,7 +9,7 @@ const P=[
  ['d','Dev',31,'Bengaluru','Long-term','Not active this week',['Cooking','Books','Hiking'],'One little joy','Taking the scenic route home when I have nowhere else to be.','#8db9b8','#354c64','#8a513e',false]
 ];
 const starterProfile={name:"Alex",age:28,city:"Delhi",intent:"Long-term",bio:"Coffee walks and finding a new favorite bookshop."};
-const clean=()=>({session:null,profile:null,dream:null,mode:"dream",seen:{},likes:[],passes:[],blocked:[],reports:[],matches:[],chat:{},prefs:{city:'Any city',intent:'Any intention',fresh:false,tags:[]}});
+const clean=()=>({session:null,profile:null,dream:null,mode:"dream",seen:{},qna:{},likes:[],passes:[],blocked:[],reports:[],matches:[],chat:{},prefs:{city:'Any city',intent:'Any intention',fresh:false,tags:[]}});
 const key='meetcute.v1';let S=clean();try{const data=JSON.parse(localStorage.getItem(key));if(data)S={...S,...data,prefs:{...S.prefs,...data.prefs}}}catch{}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(S))}catch{}};
 const $=s=>document.querySelector(s), view=$('#view'), notice=$('#notice'), modal=$('#modal');
@@ -30,7 +30,7 @@ function profileFields(p={}){return `
 <label class="control">City <select name="city">${selectOptions(cities,p.city)}</select></label></div>
 <label class="control">Dating intention <select name="intent">${selectOptions(intentions,p.intent)}</select></label>
 <label class="control">About me <textarea name="bio" maxlength="160" rows="2" placeholder="A small detail that makes you, you.">${esc(p.bio||'')}</textarea></label>`;}
-function renderLogin(){return panelHead('Log in','No email, phone or password needed.')+`<div class="panel welcome"><div class="welcomeMark" aria-hidden="true">✦</div><h3>Something real starts with a good hello.</h3><p class="hint">Start with your Dream Date quiz, then explore four ways to meet compatible people.</p><div class="stack"><button class="primary" data-act="demologin">Demo login</button>${S.profile?'<button data-act="customlogin">Log in with saved demo profile</button>':''}<button data-nav="signup">Create a demo account</button></div><p class="hint">For adults 18+. Nothing you enter leaves this browser. Don’t use real personal details.</p></div>`;}
+function renderLogin(){return panelHead('Log in','No email, phone or password needed.')+`<div class="panel welcome"><div class="welcomeMark" aria-hidden="true">✦</div><h3>Something real starts with a good hello.</h3><p class="hint">Start with your Dream Date quiz, then explore five ways to meet compatible people.</p><div class="stack"><button class="primary" data-act="demologin">Demo login</button>${S.profile?'<button data-act="customlogin">Log in with saved demo profile</button>':''}<button data-nav="signup">Create a demo account</button></div><p class="hint">For adults 18+. Nothing you enter leaves this browser. Don’t use real personal details.</p></div>`;}
 function renderSignup(){return panelHead('Sign up','Create a fictional profile on this device.','<button data-nav="login">Log in</button>')+`<form id="signup-form" class="panel">${profileFields()}<label class="check"><input type="checkbox" name="adult" required> I’m 18 or older and this is a fictional profile.</label><button class="primary wide">Create demo account</button></form>`;}
 function renderProfile(){const p=visibleProfile();return panelHead('My profile','Only visible on this device.')+`<form id="profile-form" class="panel"><div class="row"><div><p class="kicker">YOUR DEMO PROFILE</p><h3>${esc(p.name)}, ${esc(p.age)}</h3></div><div class="welcomeMark" aria-hidden="true">✦</div></div>${profileFields(p)}<button class="primary wide">Save profile</button><button type="button" data-act="logout">Log out</button></form>`;}
 const signedPages=['discover','matches','settings','profile','quiz'];
@@ -47,7 +47,7 @@ const D={
  n:['Art & culture','Evening','Playful & spontaneous','Record shop + live music','I make playlists for everything and will happily trade your favorite song.'],
  d:['Outdoors & activity','Evening','Slow & easy','Sunset park walk','I take the scenic route and bring snacks for both of us.']
 };
-const modes={dream:['Dream Match','Profiles that fit your ideal date'],blind:['Blind Mode','Answers and bios, no photos'],plan:['Pick a Plan','Choose an activity, not a face'],hello:['First Hello','Answer before you connect']};
+const modes={dream:['Dream Match','Profiles that fit your ideal date'],blind:['Blind Mode','Answers and bios, no photos'],plan:['Pick a Plan','Choose an activity, not a face'],hello:['First Hello','Answer their prompt'],ask:['Ask First','Send your own question']};
 const seen=()=>S.seen?.[S.mode]||[];
 function markSeen(id){S.seen??={};S.seen[S.mode]=[...new Set([...seen(),id])];}
 const compatible=p=>!!S.dream&&Q.every(([key],i)=>S.dream[key]==='No preference'||S.dream[key]===D[p[0]][i]);
@@ -58,14 +58,14 @@ function renderQuiz(){
  <p class="hint">Every answer you specify is required for discovery. “No preference” leaves only that answer open.</p><button class="primary wide">Show compatible profiles</button></form>`;
 }
 function modeChooser(){return `<div class="modegrid" aria-label="Discovery modes">${Object.entries(modes).map(([id,[name,detail]])=>`<button data-mode="${id}" aria-pressed="${S.mode===id}"><b>${name}</b><span>${detail}</span></button>`).join('')}</div>`;}
-function decision(p,action,note=''){
+function decision(p,action,note='',reply=''){
  if(!p||!available().some(row=>row[0]===p[0]))return;
  markSeen(p[0]);
  if(action==='pass'){save();render();tell('Profile passed in this mode.');return;}
  if(!S.likes.includes(p[0]))S.likes.push(p[0]);
  if(p[12]&&!S.matches.includes(p[0])){
    S.matches.push(p[0]);
-   if(note)(S.chat[p[0]]??=[]).push({mine:true,t:note},{mine:false,t:'I’m in! Let’s chat about it. (Demo reply)'});
+   if(note)(S.chat[p[0]]??=[]).push({mine:true,t:note},{mine:false,t:reply||'I’m in! Let’s chat about it. (Demo reply)'});
    dialog(`<h2>It’s a demo match!</h2><p>You and ${p[1]} both said yes. Open your chat to keep it going.</p><div class="stack"><button class="primary" data-act="matchchat" data-id="${p[0]}">Open chat</button></div>`);
  }
  save();render();tell(p[12]?'Mutual demo match.':'Interest saved. No mutual match yet.');
@@ -79,6 +79,21 @@ function profileCard(p){
 }
 function planCards(queue){return `<div class="planstack">${queue.map(p=>{const [vibe,time,pace,plan]=D[p[0]];return `<article class="panel"><p class="kicker">DREAM DATE IDEA</p><h3>${plan}</h3><p class="hint">${p[3]} · ${time} · ${pace}</p><button class="primary wide" data-act="inviteplan" data-id="${p[0]}">Send demo invite</button></article>`;}).join('')}</div>`;}
 function openerCard(p){return `<article class="panel"><p class="kicker">FIRST HELLO · FROM A COMPATIBLE PERSON</p><h3>${p[7]}</h3><p class="bio">${p[8]}</p><form id="hello-form" data-id="${p[0]}"><label class="control">Your answer<textarea name="hello" required maxlength="180" rows="3" placeholder="My version would be…"></textarea></label><div class="actions"><button type="button" data-act="pass">Skip</button><button class="primary">Send hello</button></div></form></article>`;}
+const sampleQuestions=['What makes a good first date?','Coffee or chai?','How do you spend a free Sunday?'];
+const drinks={a:'Filter coffee, especially somewhere with a bookshop nearby.',k:'Masala chai after sunset. The slower the conversation, the better.',m:'Coffee after a gallery visit, chai if it starts raining.',i:'Chai after a morning walk is hard to beat.',n:'A cold coffee on the train home from a gig.',d:'Ginger chai in a thermos while we walk.'};
+function scriptedAnswer(p,q){
+ const d=D[p[0]],x=q.toLowerCase();
+ if(/coffee|chai|drink/.test(x))return drinks[p[0]];
+ if(/sunday|weekend|free day/.test(x))return 'I’d pick '+d[3].charAt(0).toLowerCase()+d[3].slice(1)+'. '+d[4];
+ if(/date|meet|plan/.test(x))return 'My first pick is '+d[3].charAt(0).toLowerCase()+d[3].slice(1)+'. '+(d[2]==='Slow & easy'?'Somewhere we can talk without rushing.':'Leave room for a spontaneous detour.');
+ if(/relationship|looking for|intention/.test(x))return p[4]==='Long-term'?'I’m looking for something long-term if it feels right for both of us.':'I’m taking it slow and seeing how the connection feels.';
+ return 'This demo doesn’t have a scripted answer to that topic. Here’s something from my bio instead: '+d[4];
+}
+function askCard(p){
+ const q=S.qna?.[p[0]],d=D[p[0]];
+ return `<article class="panel"><p class="kicker">ASK FIRST · NO PHOTO</p><h3>${q?'Their reply':'Ask one thing that matters'}</h3><p class="hint">${d[3]} · ${d[1]} · ${esc(p[3])}</p>
+ ${q?`<div class="chatlog"><div class="bubble mine"><b>Your question</b><br>${esc(q.q)}</div><div class="bubble"><b>Scripted demo reply</b><br>${esc(q.a)}</div></div><div class="actions"><button data-act="pass">Pass</button><button class="primary" data-act="connectask">Connect</button></div>`:`<p class="hint">Ask a compatible person before deciding whether to connect. Replies in this demo are scripted.</p><form id="ask-form" data-id="${p[0]}"><label class="control">Your question<textarea name="question" maxlength="180" required rows="2" placeholder="What would you like to know?"></textarea></label><div class="chips questionChips">${sampleQuestions.map((text,i)=>`<button type="button" data-act="samplequestion" data-id="${i}">${text}</button>`).join('')}</div><button class="primary wide">Send question</button></form>`}</article>`;
+}
 function render(){
  if(nav)nav.hidden=!S.session;
  if(!S.session&&signedPages.includes(page))page='login';
@@ -92,12 +107,12 @@ function render(){
    const queue=available(),p=queue[0];active=p?.[0]??null;
    const noResults=`<div class="panel"><h3>No compatible profiles left here.</h3><p class="hint">We won’t show profiles that miss your selected answers. Edit your quiz or try a different mode.</p><div class="actions"><button data-act="revisit">Revisit viewed profiles</button><button class="primary" data-nav="quiz">Edit Dream Date</button></div></div>`;
    const count=queue.length+' available · '+S.dream.vibe;
-   view.innerHTML=panelHead('Discover',count,'<button data-nav="quiz">Edit Dream Date</button>')+modeChooser()+(p?(S.mode==='plan'?planCards(queue):S.mode==='hello'?openerCard(p):profileCard(p)):noResults);
+   view.innerHTML=panelHead('Discover',count,'<button data-nav="quiz">Edit Dream Date</button>')+modeChooser()+(p?(S.mode==='plan'?planCards(queue):S.mode==='hello'?openerCard(p):S.mode==='ask'?askCard(p):profileCard(p)):noResults);
 
  }else if(page==='matches'){
    if(openChat&&!S.matches.includes(openChat))openChat=null;
    if(openChat){const p=person(openChat);active=p[0];view.innerHTML=panelHead(p[1],'Simulated chat · no message leaves this browser','<button data-act="backmatches">All matches</button>')+`<div class="panel"><div class="row"><span class="small">Start with the prompt you liked.</span><button class="more" data-act="safety" aria-label="Chat safety options">⋯</button></div><div class="chatlog">${(S.chat[p[0]]||[]).map(x=>`<div class="bubble ${x.mine?'mine':''}">${esc(x.t)}</div>`).join('')||'<p class="hint">No messages yet.</p>'}</div><button data-act="starter">Use a starter</button><form class="composer" id="chat-form"><input name="message" maxlength="280" required placeholder="Write a message" aria-label="Message"><button class="primary">Send</button></form></div>`;}
-   else view.innerHTML=panelHead('Matches','Mutual likes only · simulated')+`<div class="panel stack">${S.matches.map(id=>`<button data-chat="${id}">${person(id)[1]} · Open chat</button>`).join('')||'<p class="hint">No matches yet. Try one of the four Discover modes.</p>'}</div>`;
+   else view.innerHTML=panelHead('Matches','Mutual likes only · simulated')+`<div class="panel stack">${S.matches.map(id=>`<button data-chat="${id}">${person(id)[1]} · Open chat</button>`).join('')||'<p class="hint">No matches yet. Try one of the five Discover modes.</p>'}</div>`;
  }else if(page==='settings'){
    const select=(n,opts)=>`<select name="${n}">${opts.map(o=>`<option${S.prefs[n]===o?' selected':''}>${o}</option>`).join('')}</select>`;
    view.innerHTML=panelHead('Preferences','Every selected filter is required.')+`<form id="filters" class="panel"><label class="control">City${select('city',['Any city','Delhi','Bengaluru','Mumbai'])}</label><label class="control">Dating intention${select('intent',['Any intention','Long-term','Taking it slow','New connections'])}</label><fieldset><legend>Shared interests</legend>${['Books','Coffee','Cooking','Hiking','Music'].map(t=>`<label><input type="checkbox" name="tags" value="${t}" ${S.prefs.tags.includes(t)?'checked':''}>${t}</label>`).join('')}</fieldset><label class="check"><input type="checkbox" name="fresh" ${S.prefs.fresh?'checked':''}> Active this week only</label><div class="actions"><button type="button" data-act="reset">Reset demo</button><button class="primary">Save filters</button></div><button type="button" class="textbtn" data-nav="research">Read the research notes</button></form>`;
@@ -117,6 +132,8 @@ document.addEventListener('click',e=>{
  if(chat){openChat=chat;render();return}
  const p=person(active);
  if(act==='pass'||act==='like'){decision(p,act);return;}
+ if(act==='samplequestion'){const field=$('#ask-form textarea');if(field){field.value=sampleQuestions[Number(b.dataset.id)]||'';field.focus();}return;}
+ if(act==='connectask'){const qa=p&&S.qna?.[p[0]];if(qa)decision(p,'like',qa.q,qa.a+' (Scripted demo reply)');return;}
  if(act==='inviteplan'){const candidate=person(b.dataset.id);if(candidate)decision(candidate,'like','How about '+D[candidate[0]][3]+'? (Demo invite)');return;}
  if(act==='matchchat'){modal.close();page='matches';openChat=b.dataset.id;render();}
  if(act==='backmatches'){openChat=null;render();}
@@ -129,7 +146,7 @@ document.addEventListener('click',e=>{
  if(act==='confirmreset'){S=clean();save();modal.close();go('login');tell('Demo data reset.');}
 });
 document.addEventListener('submit',e=>{
- const id=e.target.id;if(!['filters','chat-form','report-form','signup-form','profile-form','dream-form','hello-form'].includes(id))return;e.preventDefault();const f=new FormData(e.target);
+ const id=e.target.id;if(!['filters','chat-form','report-form','signup-form','profile-form','dream-form','hello-form','ask-form'].includes(id))return;e.preventDefault();const f=new FormData(e.target);
  if(id==='signup-form'||id==='profile-form'){
    const name=String(f.get('name')||'').trim().slice(0,32), age=Number(f.get('age')), city=f.get('city'), intent=f.get('intent');
    if(!name||!Number.isInteger(age)||age<18||age>99||!cities.includes(city)||!intentions.includes(intent)){tell('Enter a fictional name, valid city, and age between 18 and 99.');return;}
@@ -143,6 +160,13 @@ document.addEventListener('submit',e=>{
    const answers={};
    for(const [field,,opts] of Q){const chosen=f.get(field);if(!opts.includes(chosen)){tell('Answer all three questions to see matches.');return;}answers[field]=chosen;}
    S.dream=answers; save(); go('discover'); tell('Dream Date saved.'); return;
+ }
+ if(id==='ask-form'){
+   const p=person(e.target.dataset.id),q=String(f.get('question')||'').trim().slice(0,180);
+   if(S.mode==='ask'&&q&&p&&p[0]===active&&available().some(row=>row[0]===p[0])){
+     S.qna??={};S.qna[p[0]]={q,a:scriptedAnswer(p,q)};save();render();tell('Scripted demo reply received.');
+   }
+   return;
  }
  if(id==='hello-form'){const hello=String(f.get('hello')||'').trim().slice(0,180);if(hello)decision(person(e.target.dataset.id),'like',hello);return;}
  if(id==='filters'){S.prefs={city:f.get('city'),intent:f.get('intent'),fresh:f.has('fresh'),tags:f.getAll('tags')};save();go('discover');tell('Preferences saved.');}

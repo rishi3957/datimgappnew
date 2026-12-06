@@ -55,3 +55,10 @@ test('signup, profile edit, logout, and saved demo login still work',()=>{
  a.click({act:'logout'});assert.match(a.html,/Log in with saved demo profile/);
  const fresh=app(storage);fresh.click({act:'customlogin'});fresh.click({nav:'profile'});assert.match(fresh.html,/Sam, 28/);
 });
+test('Ask First receives a scripted reply before any match; Connect carries both into chat',()=>{
+ const a=app();a.click({act:'demologin'});choose(a,'Coffee & conversation','Daytime','Slow & easy');
+ a.click({mode:'ask'});assert.match(a.html,/What makes a good first date/);assert.doesNotMatch(a.html,/<img|<svg/);
+ a.submit('ask-form',{question:'Coffee or chai?'},{id:'m'});assert.deepEqual(a.data.qna,{});
+ a.submit('ask-form',{question:'Coffee or chai?'},{id:'a'});assert.match(a.html,/Filter coffee/);assert.deepEqual(a.data.matches,[]);
+ a.click({act:'connectask'});assert.deepEqual(a.data.matches,['a']);assert.equal(a.data.chat.a[0].t,'Coffee or chai?');assert.match(a.data.chat.a[1].t,/Scripted demo reply/);
+});
